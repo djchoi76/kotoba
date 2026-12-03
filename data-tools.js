@@ -122,10 +122,6 @@ function validateTable(rows, formulaRows, isCsv) {
   return { entries, errors };
 }
 
-function wordKey(word) {
-  return JSON.stringify([normalize(word.term.trim()), normalize(word.reading.trim())]);
-}
-
 function planImport(entries, existing, overwrite) {
   const positions = new Map();
   existing.forEach((word, index) => {

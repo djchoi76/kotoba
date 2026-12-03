@@ -1,7 +1,8 @@
 "use strict";
 
 const byId = (id) => document.getElementById(id);
-const storageKey = "kotoba.words.v2";
+const storageKey = "kotoba.words.v3";
+const previousStorageKey = "kotoba.words.v2";
 const legacyStorageKey = "kotoba.words.v1";
 const list = byId("list");
 const search = byId("search");
@@ -38,12 +39,15 @@ const quizMode = byId("quiz-mode");
 const quizScope = byId("quiz-scope");
 const quizCount = byId("quiz-count");
 let activeSpeech = null;
+let queuedSpeech = null;
+let feedbackAudio = null;
 const synthesis = window.speechSynthesis;
 const wordSpeed = byId("word-speed");
 const quizSpeed = byId("quiz-speed");
 const quizSpeechStatus = byId("quiz-speech-status");
 
 function speakText(text, status) {
+  stopSpeech();
   status.textContent = "";
   if (!synthesis || typeof window.SpeechSynthesisUtterance !== "function") {
     status.textContent = "이 브라우저에서는 발음 재생을 지원하지 않아요.";
@@ -58,7 +62,6 @@ function speakText(text, status) {
     return;
   }
 
-  stopSpeech();
   const utterance = new window.SpeechSynthesisUtterance(text);
   utterance.voice = voice;
   utterance.lang = voice.lang;
@@ -76,9 +79,51 @@ function speakText(text, status) {
 }
 
 function stopSpeech() {
+  if (queuedSpeech !== null) {
+    clearTimeout(queuedSpeech);
+    queuedSpeech = null;
+  }
   if (!activeSpeech) return;
   activeSpeech = null;
   synthesis.cancel();
+}
+
+function pronounceQuizWord(word, delay = 0) {
+  const text = word.reading.trim() || word.term;
+  if (!delay) {
+    speakText(text, quizSpeechStatus);
+    return;
+  }
+  queuedSpeech = setTimeout(() => {
+    queuedSpeech = null;
+    speakText(text, quizSpeechStatus);
+  }, delay);
+}
+
+function playFeedback(correct) {
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return 0;
+  try {
+    feedbackAudio ??= new AudioContext();
+    if (feedbackAudio.state !== "running") {
+      feedbackAudio.resume().catch(() => {});
+    }
+    const start = feedbackAudio.currentTime;
+    const tone = feedbackAudio.createOscillator();
+    const volume = feedbackAudio.createGain();
+    tone.frequency.setValueAtTime(correct ? 523.25 : 349.23, start);
+    tone.frequency.setValueAtTime(correct ? 659.25 : 261.63, start + 0.075);
+    volume.gain.setValueAtTime(0, start);
+    volume.gain.linearRampToValueAtTime(0.12, start + 0.015);
+    volume.gain.linearRampToValueAtTime(0, start + 0.16);
+    tone.connect(volume);
+    volume.connect(feedbackAudio.destination);
+    tone.start(start);
+    tone.stop(start + 0.16);
+    return 180;
+  } catch {
+    return 0;
+  }
 }
 
 function warnStorage(message) {
@@ -90,13 +135,19 @@ function warnStorage(message) {
 function loadWords() {
   try {
     const saved = localStorage.getItem(storageKey);
-    const legacy = saved === null ? localStorage.getItem(legacyStorageKey) : null;
-    const parsed = saved === null && legacy === null ? sampleWords : JSON.parse(saved ?? legacy);
+    const previous = saved === null ? localStorage.getItem(previousStorageKey) : null;
+    const legacy = saved === null && previous === null ? localStorage.getItem(legacyStorageKey) : null;
+    const stored = saved ?? previous ?? legacy;
+    const parsed = stored === null ? sampleWords : JSON.parse(stored);
     if (!Array.isArray(parsed) || !parsed.every((word) =>
       word && ["id", ...fields].every((key) => typeof word[key] === "string"))) {
       throw new Error("저장 데이터 형식 오류");
     }
-    return saved === null ? [...parsed, ...jlptWords] : parsed;
+    if (saved !== null) return parsed;
+    const expansion = previous === null ? jlptWords : jlptExpansion;
+    const knownWords = new Set(parsed.map(wordKey));
+    const knownIds = new Set(parsed.map((word) => word.id));
+    return [...parsed, ...expansion.filter((word) => !knownIds.has(word.id) && !knownWords.has(wordKey(word)))];
   } catch {
     warnStorage("저장된 단어장을 불러오지 못했어요. 변경 전 브라우저의 저장 설정을 확인해 주세요.");
     return [...sampleWords, ...jlptWords];
@@ -119,6 +170,10 @@ function saveWords(nextWords, requirePersistence = false) {
 function normalize(text) {
   return text.normalize("NFKC").toLowerCase()
     .replace(/[ァ-ヶ]/g, (kana) => String.fromCharCode(kana.charCodeAt(0) - 0x60));
+}
+
+function wordKey(word) {
+  return JSON.stringify([normalize(word.term.trim()), normalize(word.reading.trim())]);
 }
 
 function newWordId() {
@@ -324,6 +379,43 @@ function resetQuiz() {
   quizSpeechStatus.textContent = "";
 }
 
+function pickQuizQuestions(candidates, limit) {
+  const buckets = new Map();
+  for (const word of candidates) {
+    const level = word.level ?? "unclassified";
+    if (!buckets.has(level)) buckets.set(level, []);
+    buckets.get(level).push(word);
+  }
+
+  // 오답이 범위 안에 있으면 임의의 한 자리에 복습 문제를 확보합니다.
+  const reviewBuckets = new Map([...buckets].map(([level, entries]) =>
+    [level, entries.filter((word) => word.needsReview)]).filter(([, entries]) => entries.length));
+  function pick(bucketsToPick) {
+    const levelsToPick = [...bucketsToPick.keys()];
+    const level = levelsToPick[Math.floor(Math.random() * levelsToPick.length)];
+    const entries = bucketsToPick.get(level);
+    return entries[Math.floor(Math.random() * entries.length)];
+  }
+
+  const reviewWord = reviewBuckets.size ? pick(reviewBuckets) : null;
+  const reviewPosition = reviewWord ? Math.floor(Math.random() * limit) : -1;
+  if (reviewWord) {
+    const level = reviewWord.level ?? "unclassified";
+    const remaining = buckets.get(level).filter((word) => word.id !== reviewWord.id);
+    if (remaining.length) buckets.set(level, remaining);
+    else buckets.delete(level);
+  }
+  return Array.from({ length: limit }, (_, index) => {
+    if (index === reviewPosition) return reviewWord.id;
+    const word = pick(buckets);
+    const level = word.level ?? "unclassified";
+    const entries = buckets.get(level);
+    entries.splice(entries.indexOf(word), 1);
+    if (!entries.length) buckets.delete(level);
+    return word.id;
+  });
+}
+
 function startQuiz(onlyWrong = false) {
   resetQuiz();
   reviewOnly = onlyWrong;
@@ -335,15 +427,10 @@ function startQuiz(onlyWrong = false) {
     byId("start").focus();
     return;
   }
-  const pool = candidates.map((word) => word.id);
   const requested = Number(quizCount.value);
-  quizLimit = Math.min(requested, pool.length);
+  quizLimit = Math.min(requested, candidates.length);
   quizAnswered = quizCorrect = 0;
-  for (let i = 0; i < quizLimit; i += 1) {
-    const j = i + Math.floor(Math.random() * (pool.length - i));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  quizQuestions = pool.slice(0, quizLimit);
+  quizQuestions = pickQuizQuestions(candidates, quizLimit);
   quizMode.disabled = quizScope.disabled = quizCount.disabled = true;
   if (quizLimit < requested) {
     byId("quiz-status").textContent = "선택한 범위에 있는 " + quizLimit + "개 단어로 출제해요.";
@@ -352,7 +439,7 @@ function startQuiz(onlyWrong = false) {
 }
 
 // 한 회차의 출제 목록을 시작할 때 정하므로 단어가 반복되지 않습니다.
-function nextQuestion() {
+function nextQuestion(pronunciationDelay = 0) {
   stopSpeech();
   const word = words.find((entry) => entry.id === quizQuestions[0]);
   if (!word) {
@@ -364,6 +451,7 @@ function nextQuestion() {
   }
   questionId = word.id;
   byId("quiz-progress").textContent = (quizAnswered + 1) + " / " + quizLimit + " 문제";
+  byId("quiz-level").textContent = levels[word.level] ?? levels.unclassified;
   quizSpeechStatus.textContent = "";
   byId("quiz-intro").hidden = true;
   byId("start").hidden = true;
@@ -382,10 +470,13 @@ function nextQuestion() {
   byId("quiz-speak").hidden = mode === "ko-ja";
   byId("answer").textContent = "";
   (mode === "listen" ? byId("quiz-speak") : prompt).focus();
+  if (mode !== "ko-ja") pronounceQuizWord(word, pronunciationDelay);
 }
 
 function grade(correct) {
   if (questionId === null || byId("answer-panel").hidden) return;
+  stopSpeech();
+  const pronunciationDelay = playFeedback(correct);
   quizAnswered += 1;
   quizCorrect += Number(correct);
   saveWords(words.map((word) => word.id === questionId ? {
@@ -400,7 +491,7 @@ function grade(correct) {
   // 퀴즈 중 단어장에서 삭제한 미출제 단어는 건너뜁니다.
   quizQuestions = quizQuestions.filter((id) => words.some((word) => word.id === id));
   quizLimit = quizAnswered + quizQuestions.length;
-  nextQuestion();
+  nextQuestion(pronunciationDelay);
 }
 
 byId("add").addEventListener("click", () => openEditor());
@@ -409,7 +500,7 @@ wordSpeed.addEventListener("change", () => { quizSpeed.value = wordSpeed.value; 
 quizSpeed.addEventListener("change", () => { wordSpeed.value = quizSpeed.value; });
 byId("quiz-speak").addEventListener("click", () => {
   const word = words.find((entry) => entry.id === questionId);
-  if (word) speakText(word.reading.trim() || word.term, quizSpeechStatus);
+  if (word) pronounceQuizWord(word);
 });
 function resetPage() {
   page = 0;
@@ -446,6 +537,7 @@ byId("reveal").addEventListener("click", () => {
   byId("answer-panel").hidden = false;
   byId("reveal").hidden = true;
   byId("answer").focus();
+  if (mode === "ko-ja") pronounceQuizWord(word);
 });
 byId("correct").addEventListener("click", () => grade(true));
 byId("miss").addEventListener("click", () => grade(false));
