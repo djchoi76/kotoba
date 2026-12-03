@@ -64,6 +64,7 @@ input { min-width: 0; width: 100%; font: inherit; color: inherit; }
 .quiz-card .speech-settings { justify-content: center; }
 .speech-settings select { min-height: 44px; padding: 6px 10px; font: inherit; font-size: 1rem; color: inherit; background: white; border: 1px solid var(--line); border-radius: 10px; }
 .speech-status:empty { display: none; }
+.word-speech-status { grid-column: 1 / -1; margin: 0; }
 .word-actions { display: flex; gap: 4px; }
 .word-actions button { border-color: transparent; padding-inline: 10px; }
 .word-actions .delete { color: #9a3535; }
@@ -89,3 +90,16 @@ form .actions { justify-content: flex-end; }
   .meaning { grid-column: 1; }
   .word-actions { grid-column: 2; grid-row: 1 / 3; }
 }
+.filters, .pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-block: 12px; }
+.pagination { justify-content: center; }
+.filters label, .quiz-type { color: var(--muted); font-size: .875rem; }
+.quiz-type { display: block; margin-bottom: 14px; }
+.filters select, .quiz-type select { min-height: 44px; max-width: 100%; font: inherit; font-size: 1rem; color: inherit; background: white; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+form textarea { display: block; width: 100%; padding: 10px 12px; margin-top: 4px; border: 1px solid #c6d6cd; border-radius: 10px; font: inherit; font-weight: 400; }
+form .filters select { display: block; }
+.word-example { grid-column: 1 / -1; font-size: .9rem; color: var(--muted); }
+.word-example summary { cursor: pointer; min-height: 44px; align-content: center; }
+.example-line { display: flex; align-items: center; gap: 6px; }
+.word-stats { display: block; color: var(--muted); font-size: .875rem; }
+.source-link { text-decoration: underline; }
+button:disabled { opacity: .5; cursor: default; }

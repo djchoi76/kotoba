@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>코토바 · 일본어 단어장</title>
   <link rel="stylesheet" href="style.css">
+  <script src="jlpt-words.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <header class="top"><div class="wrap top-inner">
     <a class="brand" href="#words"><span lang="ja">あ</span> 코토바</a>
-    <nav aria-label="주 메뉴"><a href="#words">단어장</a><a href="#quiz">암기 퀴즈</a></nav>
+    <nav aria-label="주 메뉴"><a href="#words">단어장</a><a href="#quiz">퀴즈</a><a href="#review">오답 노트</a></nav>
   </div></header>
   <main class="wrap">
     <section class="hero" aria-labelledby="title">
@@ -41,19 +42,34 @@
           <option value="1.2">1.2배</option>
         </select>
       </label>
-      <p id="word-speech-status" class="speech-status hint" role="status"></p>
       <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="단어 검색" placeholder="일본어, 후리가나, 한국어 뜻 검색"></label>
+      <div class="filters">
+        <label>JLPT 난이도 <select id="level-filter"></select></label>
+        <label>품사 <select id="pos-filter"></select></label>
+      </div>
       <p class="sr-only" id="status" role="status"></p>
       <ul id="list" class="words"></ul>
       <p id="empty" class="empty" hidden></p>
+      <div class="pagination" id="word-pages" hidden>
+        <button id="prev-page" type="button">이전</button><span id="page-number" aria-live="polite"></span><button id="next-page" type="button">다음</button>
+      </div>
+      <p class="hint">JLPT 기본 단어의 레벨은 OpenJLPT의 학습용 분류를 사용합니다. <a class="source-link" href="JLPT-DATA.md">자료 출처</a></p>
     </section>
     <section id="quiz" aria-labelledby="quiz-title">
       <h2 id="quiz-title">암기 퀴즈</h2>
       <div class="quiz-card">
+        <label class="quiz-type">퀴즈 유형
+          <select id="quiz-mode">
+            <option value="ja-ko">일본어 → 한국어 뜻</option>
+            <option value="ko-ja">한국어 → 일본어 단어</option>
+            <option value="listen">일본어 듣기 → 한국어 뜻</option>
+          </select>
+        </label>
         <p id="quiz-intro">단어장에 등록한 단어가 무작위로 나와요.</p>
         <button class="primary" id="start" type="button">랜덤 문제 풀기</button>
+        <button id="stop-quiz" type="button" hidden>퀴즈 끝내기</button>
         <div id="question" hidden>
-          <p class="hint">이 단어의 한국어 뜻을 떠올려 보세요.</p>
+          <p class="hint" id="quiz-instruction" tabindex="-1"></p>
           <div class="quiz-pronunciation">
             <p id="prompt" class="prompt" lang="ja" tabindex="-1"></p>
             <button id="quiz-speak" class="speaker" type="button" aria-label="퀴즈 단어 발음 듣기"><span aria-hidden="true">🔊</span></button>
@@ -76,6 +92,12 @@
         <p id="quiz-status" class="hint" role="status"></p>
       </div>
     </section>
+    <section id="review" aria-labelledby="review-title">
+      <div class="section-heading"><h2 id="review-title">오답 노트</h2><button id="review-start" class="primary" type="button">틀린 단어 복습</button></div>
+      <p class="hint">마지막에 틀린 단어를 복습해요. 맞혀도 이전 정답·오답 횟수는 남아요.</p>
+      <ul id="review-list" class="words"></ul>
+      <p id="review-empty" class="empty" hidden>아직 오답 기록이 없어요.</p>
+    </section>
   </main>
   <dialog id="editor" aria-labelledby="editor-title">
     <form id="word-form">
@@ -83,6 +105,12 @@
       <label>일본어 단어<input name="term" maxlength="100" required placeholder="예) 桜"></label>
       <label>후리가나<input name="reading" maxlength="100" required placeholder="예) さくら"></label>
       <label>한국어 뜻<input name="meaning" maxlength="200" required placeholder="예) 벚꽃"></label>
+      <div class="filters">
+        <label>품사<select name="pos"></select></label>
+        <label>JLPT 난이도<select name="level"></select></label>
+      </div>
+      <label>일본어 예문<textarea name="example" lang="ja" maxlength="500" rows="2"></textarea></label>
+      <label>예문 한국어 번역<textarea name="translation" maxlength="500" rows="2"></textarea></label>
       <div class="actions"><button id="cancel" type="button">취소</button><button class="primary" type="submit">저장</button></div>
     </form>
   </dialog>
