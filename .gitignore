@@ -1,0 +1,12 @@
+# 로컬 학습 백업과 개인 단어장 내보내기
+kotoba-backup*.json
+kotoba-before-restore*.json
+kotoba-words*.csv
+kotoba-words*.xlsx
+
+# 로컬 환경 설정과 인증 파일
+.env
+.env.*
+!.env.example
+*.pem
+*.key
