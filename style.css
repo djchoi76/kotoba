@@ -103,3 +103,17 @@ form .filters select { display: block; }
 .word-stats { display: block; color: var(--muted); font-size: .875rem; }
 .source-link { text-decoration: underline; }
 button:disabled { opacity: .5; cursor: default; }
+.quiz-filters { justify-content: center; }
+.data-card { margin-top: 18px; padding: 0 16px; border: 1px solid var(--line); border-radius: 18px; background: #fafcfb; }
+.data-card summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 700; }
+.data-group { padding: 14px 0; border-top: 1px solid var(--line); }
+.data-group h3 { margin: 0 0 8px; font-size: 1rem; }
+.data-group p:empty { display: none; }
+.data-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.file-control { display: block; margin-top: 12px; font-size: .875rem; font-weight: 650; }
+.file-control input { display: block; margin-top: 4px; min-height: 44px; font-size: 1rem; }
+.table-scroll { overflow: auto; max-height: 350px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; background: white; }
+.table-scroll table { border-collapse: collapse; text-align: left; font-size: .875rem; }
+.table-scroll caption { text-align: left; padding: 8px; font-weight: 700; }
+.table-scroll th, .table-scroll td { vertical-align: top; padding: 8px; border-bottom: 1px solid var(--line); min-width: 66px; max-width: 230px; overflow-wrap: anywhere; }
+#import-error-list { max-height: 240px; overflow: auto; overflow-wrap: anywhere; }

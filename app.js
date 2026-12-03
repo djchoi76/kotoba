@@ -25,11 +25,18 @@ let words = loadWords();
 let editingId = null;
 let questionId = null;
 let reviewOnly = false;
+let quizQuestions = [];
+let quizAnswered = 0;
+let quizCorrect = 0;
+let quizLimit = 0;
 let page = 0;
 const pageSize = 20;
 const levelFilter = byId("level-filter");
 const posFilter = byId("pos-filter");
+const studyFilter = byId("study-filter");
 const quizMode = byId("quiz-mode");
+const quizScope = byId("quiz-scope");
+const quizCount = byId("quiz-count");
 let activeSpeech = null;
 const synthesis = window.speechSynthesis;
 const wordSpeed = byId("word-speed");
@@ -96,20 +103,26 @@ function loadWords() {
   }
 }
 
-function saveWords(nextWords) {
+function saveWords(nextWords, requirePersistence = false) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(nextWords));
     byId("storage-warning").hidden = true;
   } catch {
+    if (requirePersistence) return false;
     warnStorage("이 브라우저에 저장하지 못했어요. 이번에 바꾼 내용은 페이지를 닫으면 사라질 수 있어요.");
   }
   words = nextWords;
   render();
+  return true;
 }
 
 function normalize(text) {
   return text.normalize("NFKC").toLowerCase()
     .replace(/[ァ-ヶ]/g, (kana) => String.fromCharCode(kana.charCodeAt(0) - 0x60));
+}
+
+function newWordId() {
+  return globalThis.crypto?.randomUUID?.() ?? Date.now() + "-" + Math.random();
 }
 
 function element(tag, className, content) {
@@ -163,6 +176,21 @@ function renderReview() {
   }));
 }
 
+function matchesStudy(word, status) {
+  if (status === "unlearned") return !word.learned;
+  if (status === "wrong") return Boolean(word.needsReview);
+  return true;
+}
+
+function filteredWords() {
+  const query = normalize(search.value.trim());
+  return words.filter((word) =>
+    (!levelFilter.value || (word.level ?? "unclassified") === levelFilter.value) &&
+    (!posFilter.value || (word.pos ?? "other") === posFilter.value) &&
+    matchesStudy(word, studyFilter.value) &&
+    fields.some((key) => normalize(word[key]).includes(query)));
+}
+
 function render() {
   const learned = words.filter((word) => word.learned).length;
   const rate = words.length ? Math.round(learned / words.length * 100) : 0;
@@ -171,11 +199,7 @@ function render() {
   byId("rate").textContent = rate + "%";
   byId("progress").value = rate;
 
-  const query = normalize(search.value.trim());
-  const shown = words.filter((word) =>
-    (!levelFilter.value || (word.level ?? "unclassified") === levelFilter.value) &&
-    (!posFilter.value || (word.pos ?? "other") === posFilter.value) &&
-    fields.some((key) => normalize(word[key]).includes(query)));
+  const shown = filteredWords();
   const pages = Math.ceil(shown.length / pageSize);
   page = Math.max(0, Math.min(page, pages - 1));
   byId("word-pages").hidden = pages <= 1;
@@ -275,10 +299,11 @@ form.addEventListener("submit", (event) => {
     const updated = { ...existing, ...values, learned: existing.learned && !changed };
     saveWords(words.map((word) => word.id === existing.id ? updated : word));
   } else {
-    const id = globalThis.crypto?.randomUUID?.() ?? Date.now() + "-" + Math.random();
+    const id = newWordId();
     search.value = "";
     levelFilter.value = "";
     posFilter.value = "";
+    studyFilter.value = "";
     page = 0;
     saveWords([{ id, ...values, learned: false }, ...words]);
   }
@@ -289,6 +314,8 @@ form.addEventListener("submit", (event) => {
 function resetQuiz() {
   stopSpeech();
   questionId = null;
+  quizQuestions = [];
+  quizMode.disabled = quizScope.disabled = quizCount.disabled = false;
   byId("question").hidden = true;
   byId("quiz-intro").hidden = false;
   byId("start").hidden = false;
@@ -297,21 +324,46 @@ function resetQuiz() {
   quizSpeechStatus.textContent = "";
 }
 
-// 정답을 확인한 뒤 직접 채점하고 다음 무작위 문제로 넘어갑니다.
-function nextQuestion() {
-  stopSpeech();
-  const candidates = reviewOnly ? words.filter((word) => word.needsReview) : words;
+function startQuiz(onlyWrong = false) {
+  resetQuiz();
+  reviewOnly = onlyWrong;
+  const candidates = onlyWrong ? words.filter((word) => matchesStudy(word, "wrong"))
+    : quizScope.value === "filtered" ? filteredWords()
+    : words.filter((word) => matchesStudy(word, quizScope.value));
   if (!candidates.length) {
-    resetQuiz();
-    byId("quiz-status").textContent = reviewOnly
-      ? "복습할 오답을 모두 맞혔어요."
-      : "단어장에 단어를 추가하면 퀴즈를 시작할 수 있어요.";
+    byId("quiz-status").textContent = "선택한 범위에 출제할 단어가 없어요.";
     byId("start").focus();
     return;
   }
-  const pool = candidates.length > 1 ? candidates.filter((word) => word.id !== questionId) : candidates;
-  const word = pool[Math.floor(Math.random() * pool.length)];
+  const pool = candidates.map((word) => word.id);
+  const requested = Number(quizCount.value);
+  quizLimit = Math.min(requested, pool.length);
+  quizAnswered = quizCorrect = 0;
+  for (let i = 0; i < quizLimit; i += 1) {
+    const j = i + Math.floor(Math.random() * (pool.length - i));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  quizQuestions = pool.slice(0, quizLimit);
+  quizMode.disabled = quizScope.disabled = quizCount.disabled = true;
+  if (quizLimit < requested) {
+    byId("quiz-status").textContent = "선택한 범위에 있는 " + quizLimit + "개 단어로 출제해요.";
+  }
+  nextQuestion();
+}
+
+// 한 회차의 출제 목록을 시작할 때 정하므로 단어가 반복되지 않습니다.
+function nextQuestion() {
+  stopSpeech();
+  const word = words.find((entry) => entry.id === quizQuestions[0]);
+  if (!word) {
+    resetQuiz();
+    byId("quiz-status").textContent = quizAnswered + "문제 완료 · 정답 " + quizCorrect +
+      " · 오답 " + (quizAnswered - quizCorrect);
+    byId("start").focus();
+    return;
+  }
   questionId = word.id;
+  byId("quiz-progress").textContent = (quizAnswered + 1) + " / " + quizLimit + " 문제";
   quizSpeechStatus.textContent = "";
   byId("quiz-intro").hidden = true;
   byId("start").hidden = true;
@@ -333,7 +385,9 @@ function nextQuestion() {
 }
 
 function grade(correct) {
-  if (byId("answer-panel").hidden) return;
+  if (questionId === null || byId("answer-panel").hidden) return;
+  quizAnswered += 1;
+  quizCorrect += Number(correct);
   saveWords(words.map((word) => word.id === questionId ? {
     ...word,
     learned: Boolean(word.learned || correct),
@@ -342,6 +396,10 @@ function grade(correct) {
     needsReview: !correct,
   } : word));
   byId("quiz-status").textContent = correct ? "맞힌 단어를 기록했어요." : "다음 문제로 넘어갔어요.";
+  quizQuestions.shift();
+  // 퀴즈 중 단어장에서 삭제한 미출제 단어는 건너뜁니다.
+  quizQuestions = quizQuestions.filter((id) => words.some((word) => word.id === id));
+  quizLimit = quizAnswered + quizQuestions.length;
   nextQuestion();
 }
 
@@ -360,25 +418,17 @@ function resetPage() {
 search.addEventListener("input", resetPage);
 levelFilter.addEventListener("change", resetPage);
 posFilter.addEventListener("change", resetPage);
+studyFilter.addEventListener("change", resetPage);
 byId("prev-page").addEventListener("click", () => { page -= 1; render(); });
 byId("next-page").addEventListener("click", () => { page += 1; render(); });
-quizMode.addEventListener("change", () => {
-  if (questionId !== null) nextQuestion();
-});
-byId("start").addEventListener("click", () => {
-  reviewOnly = false;
-  byId("quiz-status").textContent = "";
-  nextQuestion();
-});
+byId("start").addEventListener("click", () => startQuiz());
 byId("stop-quiz").addEventListener("click", () => {
   resetQuiz();
   byId("start").focus();
 });
 byId("review-start").addEventListener("click", () => {
-  reviewOnly = true;
-  byId("quiz-status").textContent = "";
   window.location.hash = "quiz";
-  nextQuestion();
+  startQuiz(true);
 });
 byId("reveal").addEventListener("click", () => {
   const word = words.find((entry) => entry.id === questionId);

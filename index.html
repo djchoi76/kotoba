@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="style.css">
   <script src="jlpt-words.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="vendor/xlsx.full.min.js" defer></script>
+  <script src="data-tools.js" defer></script>
 </head>
 <body>
   <header class="top"><div class="wrap top-inner">
@@ -46,6 +48,9 @@
       <div class="filters">
         <label>JLPT 난이도 <select id="level-filter"></select></label>
         <label>품사 <select id="pos-filter"></select></label>
+        <label>학습 상태 <select id="study-filter">
+          <option value="">전체</option><option value="unlearned">미학습만</option><option value="wrong">오답만</option>
+        </select></label>
       </div>
       <p class="sr-only" id="status" role="status"></p>
       <ul id="list" class="words"></ul>
@@ -54,6 +59,44 @@
         <button id="prev-page" type="button">이전</button><span id="page-number" aria-live="polite"></span><button id="next-page" type="button">다음</button>
       </div>
       <p class="hint">JLPT 기본 단어의 레벨은 OpenJLPT의 학습용 분류를 사용합니다. <a class="source-link" href="JLPT-DATA.md">자료 출처</a></p>
+      <details id="data-tools" class="data-card">
+        <summary>가져오기 · 내보내기 · 백업</summary>
+        <div class="data-group">
+          <h3>단어 파일 가져오기</h3>
+          <p class="hint" id="import-help">첫 시트의 제목 행을 사용해요. 단어, 후리가나, 한국어 뜻은 필수예요. CSV는 UTF-8로 저장해 주세요.</p>
+          <button id="download-template" type="button">엑셀 템플릿 다운로드</button>
+          <label class="file-control">엑셀 또는 CSV 파일<input id="import-file" type="file" accept=".xlsx,.csv" aria-describedby="import-help"></label>
+          <p id="import-status" class="hint" role="status"></p>
+          <div id="import-preview" hidden>
+            <label class="quiz-type">중복 단어 처리
+              <select id="duplicate-policy"><option value="skip">건너뛰기</option><option value="overwrite">덮어쓰기 · 학습 기록 유지</option></select>
+            </label>
+            <p class="hint">단어와 후리가나가 모두 같으면 중복으로 판단해요. 오류가 있는 행은 가져오지 않아요.</p>
+            <div class="table-scroll" tabindex="0" aria-label="가져올 단어 미리보기">
+              <table>
+                <caption>가져오기 미리보기 · 처음 20개</caption>
+                <thead><tr><th scope="col">행</th><th scope="col">단어</th><th scope="col">후리가나</th><th scope="col">한국어 뜻</th><th scope="col">품사</th><th scope="col">JLPT 레벨</th><th scope="col">예문</th><th scope="col">예문 번역</th><th scope="col">처리</th></tr></thead>
+                <tbody id="import-rows"></tbody>
+              </table>
+            </div>
+            <button id="apply-import" class="primary" type="button">가져오기 적용</button>
+          </div>
+          <details id="import-errors" hidden><summary id="import-error-title">행 오류</summary><ul id="import-error-list"></ul></details>
+        </div>
+        <div class="data-group">
+          <h3>전체 단어장 다운로드</h3>
+          <div class="data-actions"><button id="export-xlsx" type="button">엑셀 다운로드</button><button id="export-csv" type="button">CSV 다운로드</button></div>
+          <p id="export-status" class="hint" role="status"></p>
+        </div>
+        <div class="data-group">
+          <h3>학습 데이터 백업과 복원</h3>
+          <button id="download-backup" type="button">JSON 백업 다운로드</button>
+          <label class="file-control">복원할 JSON 파일<input id="restore-file" type="file" accept=".json,application/json"></label>
+          <p id="restore-status" class="hint" role="status"></p>
+          <button id="apply-restore" class="primary" type="button" hidden>백업 후 복원</button>
+          <button id="download-previous" type="button" hidden>복원 직전 백업 다시 다운로드</button>
+        </div>
+      </details>
     </section>
     <section id="quiz" aria-labelledby="quiz-title">
       <h2 id="quiz-title">암기 퀴즈</h2>
@@ -65,10 +108,20 @@
             <option value="listen">일본어 듣기 → 한국어 뜻</option>
           </select>
         </label>
+        <div class="filters quiz-filters">
+          <label>출제 범위 <select id="quiz-scope">
+            <option value="all">전체 단어</option><option value="filtered">현재 단어장 검색·필터 결과</option>
+            <option value="unlearned">미학습 단어</option><option value="wrong">오답 단어</option>
+          </select></label>
+          <label>문제 수 <select id="quiz-count">
+            <option value="10">10문제</option><option value="20">20문제</option><option value="30">30문제</option><option value="50">50문제</option>
+          </select></label>
+        </div>
         <p id="quiz-intro">단어장에 등록한 단어가 무작위로 나와요.</p>
         <button class="primary" id="start" type="button">랜덤 문제 풀기</button>
         <button id="stop-quiz" type="button" hidden>퀴즈 끝내기</button>
         <div id="question" hidden>
+          <p class="hint" id="quiz-progress"></p>
           <p class="hint" id="quiz-instruction" tabindex="-1"></p>
           <div class="quiz-pronunciation">
             <p id="prompt" class="prompt" lang="ja" tabindex="-1"></p>
