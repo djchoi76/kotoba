@@ -34,6 +34,14 @@
     </section>
     <section id="words" aria-labelledby="words-title">
       <div class="section-heading"><h2 id="words-title">내 단어장</h2><button class="primary" id="add" type="button">＋ 단어 추가</button></div>
+      <label class="speech-settings">재생 속도
+        <select id="word-speed">
+          <option value="0.7">0.7배</option>
+          <option value="1" selected>1배</option>
+          <option value="1.2">1.2배</option>
+        </select>
+      </label>
+      <p id="word-speech-status" class="speech-status hint" role="status"></p>
       <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="단어 검색" placeholder="일본어, 후리가나, 한국어 뜻 검색"></label>
       <p class="sr-only" id="status" role="status"></p>
       <ul id="list" class="words"></ul>
@@ -46,8 +54,19 @@
         <button class="primary" id="start" type="button">랜덤 문제 풀기</button>
         <div id="question" hidden>
           <p class="hint">이 단어의 한국어 뜻을 떠올려 보세요.</p>
-          <p id="prompt" class="prompt" lang="ja" tabindex="-1"></p>
+          <div class="quiz-pronunciation">
+            <p id="prompt" class="prompt" lang="ja" tabindex="-1"></p>
+            <button id="quiz-speak" class="speaker" type="button" aria-label="퀴즈 단어 발음 듣기"><span aria-hidden="true">🔊</span></button>
+          </div>
           <p id="reading" lang="ja"></p>
+          <label class="speech-settings">재생 속도
+            <select id="quiz-speed">
+              <option value="0.7">0.7배</option>
+              <option value="1" selected>1배</option>
+              <option value="1.2">1.2배</option>
+            </select>
+          </label>
+          <p id="quiz-speech-status" class="speech-status hint" role="status"></p>
           <button class="primary" id="reveal" type="button">정답 보기</button>
           <div id="answer-panel" hidden>
             <p class="answer" id="answer" tabindex="-1"></p>

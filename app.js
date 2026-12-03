@@ -15,6 +15,45 @@ const sampleWords = [
 let words = loadWords();
 let editingId = null;
 let questionId = null;
+let activeSpeech = null;
+const synthesis = window.speechSynthesis;
+const wordSpeed = byId("word-speed");
+const quizSpeed = byId("quiz-speed");
+const wordSpeechStatus = byId("word-speech-status");
+const quizSpeechStatus = byId("quiz-speech-status");
+
+function speakWord(word, status) {
+  status.textContent = "";
+  if (!synthesis || typeof window.SpeechSynthesisUtterance !== "function") {
+    status.textContent = "이 브라우저에서는 발음 재생을 지원하지 않아요.";
+    return;
+  }
+
+  // 음성 목록은 브라우저 시작 직후 늦게 준비될 수 있어 누를 때마다 확인합니다.
+  const japaneseVoices = synthesis.getVoices().filter((voice) => /^ja(?:-|$)/i.test(voice.lang));
+  const voice = japaneseVoices.find((entry) => entry.lang.toLowerCase() === "ja-jp") ?? japaneseVoices[0];
+  if (!voice) {
+    status.textContent = "사용할 수 있는 일본어 음성이 없어요. 기기의 일본어 음성 설정을 확인하거나 잠시 후 다시 눌러 주세요.";
+    return;
+  }
+
+  activeSpeech = null;
+  synthesis.cancel();
+  const utterance = new window.SpeechSynthesisUtterance(word.reading.trim() || word.term);
+  utterance.voice = voice;
+  utterance.lang = voice.lang;
+  utterance.rate = Number(wordSpeed.value);
+  utterance.onend = () => {
+    if (activeSpeech === utterance) activeSpeech = null;
+  };
+  utterance.onerror = () => {
+    if (activeSpeech !== utterance) return;
+    activeSpeech = null;
+    status.textContent = "일본어 발음을 재생하지 못했어요. 기기의 음성 설정을 확인해 주세요.";
+  };
+  activeSpeech = utterance;
+  synthesis.speak(utterance);
+}
 
 function warnStorage(message) {
   const warning = byId("storage-warning");
@@ -74,8 +113,20 @@ function render() {
   const rows = shown.map((word) => {
     const row = element("li", "word");
     const japanese = element("div", "japanese");
-    japanese.lang = "ja";
-    japanese.append(element("span", "term", word.term), element("span", "reading", word.reading));
+    const pronunciation = element("div", "word-pronunciation");
+    const term = element("span", "term", word.term);
+    const reading = element("span", "reading", word.reading);
+    term.lang = "ja";
+    reading.lang = "ja";
+    const speaker = element("button", "speaker");
+    speaker.type = "button";
+    speaker.setAttribute("aria-label", word.term + " 발음 듣기");
+    const icon = element("span", "", "🔊");
+    icon.setAttribute("aria-hidden", "true");
+    speaker.append(icon);
+    speaker.addEventListener("click", () => speakWord(word, wordSpeechStatus));
+    pronunciation.append(term, speaker);
+    japanese.append(pronunciation, reading);
     const actions = element("div", "word-actions");
     const edit = element("button", "", "수정");
     const remove = element("button", "delete", "삭제");
@@ -157,6 +208,7 @@ function nextQuestion() {
   const pool = words.length > 1 ? words.filter((word) => word.id !== questionId) : words;
   const word = pool[Math.floor(Math.random() * pool.length)];
   questionId = word.id;
+  quizSpeechStatus.textContent = "";
   byId("quiz-intro").hidden = true;
   byId("start").hidden = true;
   byId("question").hidden = false;
@@ -179,6 +231,12 @@ function grade(correct) {
 
 byId("add").addEventListener("click", () => openEditor());
 byId("cancel").addEventListener("click", () => editor.close());
+wordSpeed.addEventListener("change", () => { quizSpeed.value = wordSpeed.value; });
+quizSpeed.addEventListener("change", () => { wordSpeed.value = quizSpeed.value; });
+byId("quiz-speak").addEventListener("click", () => {
+  const word = words.find((entry) => entry.id === questionId);
+  if (word) speakWord(word, quizSpeechStatus);
+});
 search.addEventListener("input", render);
 byId("start").addEventListener("click", () => {
   byId("quiz-status").textContent = "";

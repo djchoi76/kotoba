@@ -56,6 +56,14 @@ input { min-width: 0; width: 100%; font: inherit; color: inherit; }
 .word + .word { border-top: 1px solid var(--line); }
 .term { font-size: 1.2rem; font-weight: 750; }
 .reading { display: block; color: var(--muted); font-size: .875rem; }
+.word-pronunciation, .quiz-pronunciation { display: flex; align-items: center; gap: 6px; }
+.quiz-pronunciation { justify-content: center; }
+.quiz-pronunciation .prompt { margin: 0; min-width: 0; }
+.speaker { flex: 0 0 44px; width: 44px; padding: 0; background: transparent; border-color: transparent; }
+.speech-settings { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--muted); font-size: .875rem; }
+.quiz-card .speech-settings { justify-content: center; }
+.speech-settings select { min-height: 44px; padding: 6px 10px; font: inherit; font-size: 1rem; color: inherit; background: white; border: 1px solid var(--line); border-radius: 10px; }
+.speech-status:empty { display: none; }
 .word-actions { display: flex; gap: 4px; }
 .word-actions button { border-color: transparent; padding-inline: 10px; }
 .word-actions .delete { color: #9a3535; }
