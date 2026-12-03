@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>코토바 · 일본어 단어장</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top"><div class="wrap top-inner">
+    <a class="brand" href="#words"><span lang="ja">あ</span> 코토바</a>
+    <nav aria-label="주 메뉴"><a href="#words">단어장</a><a href="#quiz">암기 퀴즈</a></nav>
+  </div></header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="title">
+      <div class="hero-art" lang="ja" aria-hidden="true"><span>あ</span><span>ア</span></div>
+      <div class="hero-copy">
+        <p class="eyebrow">나의 일본어 단어장</p>
+        <h1 id="title">매일 한 단어씩.</h1>
+        <p>새로운 단어를 모으고, 퀴즈로 기억해 보세요.</p>
+        <a class="button primary" href="#quiz">암기 퀴즈 시작</a>
+      </div>
+    </section>
+    <p id="storage-warning" class="warning" role="alert" hidden></p>
+    <section aria-labelledby="progress-title">
+      <h2 id="progress-title">학습 진도</h2>
+      <div class="stats">
+        <div class="stat"><span>등록한 단어</span><strong id="total">0</strong></div>
+        <div class="stat"><span>맞힌 단어</span><strong id="learned">0</strong></div>
+        <div class="stat"><span>학습률</span><strong id="rate">0%</strong><progress id="progress" aria-label="학습률" max="100" value="0"></progress></div>
+      </div>
+      <p class="hint">퀴즈에서 한 번이라도 맞힌 단어를 학습 진도에 반영해요.</p>
+    </section>
+    <section id="words" aria-labelledby="words-title">
+      <div class="section-heading"><h2 id="words-title">내 단어장</h2><button class="primary" id="add" type="button">＋ 단어 추가</button></div>
+      <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="단어 검색" placeholder="일본어, 후리가나, 한국어 뜻 검색"></label>
+      <p class="sr-only" id="status" role="status"></p>
+      <ul id="list" class="words"></ul>
+      <p id="empty" class="empty" hidden></p>
+    </section>
+    <section id="quiz" aria-labelledby="quiz-title">
+      <h2 id="quiz-title">암기 퀴즈</h2>
+      <div class="quiz-card">
+        <p id="quiz-intro">단어장에 등록한 단어가 무작위로 나와요.</p>
+        <button class="primary" id="start" type="button">랜덤 문제 풀기</button>
+        <div id="question" hidden>
+          <p class="hint">이 단어의 한국어 뜻을 떠올려 보세요.</p>
+          <p id="prompt" class="prompt" lang="ja" tabindex="-1"></p>
+          <p id="reading" lang="ja"></p>
+          <button class="primary" id="reveal" type="button">정답 보기</button>
+          <div id="answer-panel" hidden>
+            <p class="answer" id="answer" tabindex="-1"></p>
+            <div class="actions"><button id="miss" type="button">다시 볼래요</button><button class="primary" id="correct" type="button">맞혔어요</button></div>
+          </div>
+        </div>
+        <p id="quiz-status" class="hint" role="status"></p>
+      </div>
+    </section>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="word-form">
+      <h2 id="editor-title">단어 추가</h2>
+      <label>일본어 단어<input name="term" maxlength="100" required placeholder="예) 桜"></label>
+      <label>후리가나<input name="reading" maxlength="100" required placeholder="예) さくら"></label>
+      <label>한국어 뜻<input name="meaning" maxlength="200" required placeholder="예) 벚꽃"></label>
+      <div class="actions"><button id="cancel" type="button">취소</button><button class="primary" type="submit">저장</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
