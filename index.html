@@ -2,13 +2,21 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e8f2fd">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="코토바">
   <title>코토바 · 일본어 단어장</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/kotoba-180.png">
+  <link rel="icon" href="icons/kotoba-192.png">
   <script src="jlpt-words.js" defer></script>
   <script src="app.js" defer></script>
   <script src="vendor/xlsx.full.min.js" defer></script>
   <script src="data-tools.js" defer></script>
+  <script src="pwa.js" defer></script>
 </head>
 <body>
   <header class="top"><div class="wrap top-inner">
@@ -16,6 +24,11 @@
     <nav aria-label="주 메뉴"><a href="#words">단어장</a><a href="#quiz">퀴즈</a><a href="#review">오답 노트</a></nav>
   </div></header>
   <main class="wrap">
+    <aside id="update-notice" class="app-notice" aria-label="앱 업데이트" hidden>
+      <p id="update-status" role="status">새 버전이 준비됐어요.</p>
+      <button class="primary" id="apply-update" type="button">업데이트 적용</button>
+    </aside>
+    <p id="offline-notice" class="app-notice" role="status" hidden>오프라인 상태예요. 단어장과 퀴즈를 계속 쓸 수 있어요. 발음은 기기에 설치된 일본어 음성이 필요해요.</p>
     <section class="hero" aria-labelledby="title">
       <div class="hero-art" lang="ja" aria-hidden="true"><span>あ</span><span>ア</span></div>
       <div class="hero-copy">
@@ -23,6 +36,7 @@
         <h1 id="title">매일 한 단어씩.</h1>
         <p>새로운 단어를 모으고, 퀴즈로 기억해 보세요.</p>
         <a class="button primary" href="#quiz">암기 퀴즈 시작</a>
+        <a class="button" id="install-guide-link" href="#install-guide">홈 화면에 설치</a>
       </div>
     </section>
     <p id="storage-warning" class="warning" role="alert" hidden></p>
@@ -152,6 +166,15 @@
       <ul id="review-list" class="words"></ul>
       <p id="review-empty" class="empty" hidden>아직 오답 기록이 없어요.</p>
     </section>
+    <details id="install-guide" class="data-card">
+      <summary>홈 화면 설치 및 오프라인 학습</summary>
+      <p><strong>아이폰 Safari</strong>에서 공유 메뉴의 <strong>홈 화면에 추가</strong>를 누르세요. <strong>웹 앱으로 열기</strong> 옵션이 보이면 켜고 <strong>추가</strong>를 누르세요.</p>
+      <p><strong>안드로이드 Chrome</strong>에서 ⋮ 메뉴를 열고 <strong>홈 화면에 추가 → 설치</strong>를 선택하세요.</p>
+      <button class="primary" id="install-app" type="button" hidden>코토바 설치</button>
+      <p class="hint" id="install-status" role="status"></p>
+      <p class="hint">설치 후 처음 한 번은 인터넷에 연결한 상태로 앱을 열어 주세요. 오프라인 준비가 끝나면 단어장·퀴즈·오답 노트를 사용할 수 있어요. 원격 음성과 자료 출처의 외부 링크는 인터넷이 필요해요.</p>
+      <p class="hint">설치 후 기존 학습 기록이 보이지 않으면, 사용하던 코토바에서 JSON 백업을 내려받아 설치한 앱에서 복원해 주세요.</p>
+    </details>
   </main>
   <dialog id="editor" aria-labelledby="editor-title">
     <form id="word-form">

@@ -42,6 +42,8 @@ let activeSpeech = null;
 let queuedSpeech = null;
 let feedbackAudio = null;
 const synthesis = window.speechSynthesis;
+const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const wordSpeed = byId("word-speed");
 const quizSpeed = byId("quiz-speed");
 const quizSpeechStatus = byId("quiz-speech-status");
@@ -55,10 +57,15 @@ function speakText(text, status) {
   }
 
   // 음성 목록은 브라우저 시작 직후 늦게 준비될 수 있어 누를 때마다 확인합니다.
-  const japaneseVoices = synthesis.getVoices().filter((voice) => /^ja(?:-|$)/i.test(voice.lang));
-  const voice = japaneseVoices.find((entry) => entry.lang.toLowerCase() === "ja-jp") ?? japaneseVoices[0];
+  const japaneseVoices = synthesis.getVoices().filter((voice) =>
+    /^ja(?:-|$)/i.test(voice.lang) && (navigator.onLine || voice.localService));
+  const voice = japaneseVoices.find((entry) => entry.localService && entry.lang.toLowerCase() === "ja-jp") ??
+    japaneseVoices.find((entry) => entry.localService) ??
+    japaneseVoices.find((entry) => entry.lang.toLowerCase() === "ja-jp") ?? japaneseVoices[0];
   if (!voice) {
-    status.textContent = "사용할 수 있는 일본어 음성이 없어요. 기기의 일본어 음성 설정을 확인하거나 잠시 후 다시 눌러 주세요.";
+    status.textContent = navigator.onLine
+      ? "사용할 수 있는 일본어 음성이 없어요. 기기의 일본어 음성 설정을 확인하거나 잠시 후 다시 눌러 주세요."
+      : "오프라인에서 발음을 들으려면 기기에 일본어 음성이 설치되어 있어야 해요.";
     return;
   }
 
@@ -72,7 +79,7 @@ function speakText(text, status) {
   utterance.onerror = () => {
     if (activeSpeech !== utterance) return;
     activeSpeech = null;
-    status.textContent = "일본어 발음을 재생하지 못했어요. 기기의 음성 설정을 확인해 주세요.";
+    status.textContent = "일본어 발음을 재생하지 못했어요. 스피커 버튼을 다시 누르거나 기기의 음성 설정을 확인해 주세요.";
   };
   activeSpeech = utterance;
   synthesis.speak(utterance);
@@ -90,7 +97,8 @@ function stopSpeech() {
 
 function pronounceQuizWord(word, delay = 0) {
   const text = word.reading.trim() || word.term;
-  if (!delay) {
+  // 아이폰·아이패드에서는 채점 버튼을 누른 이벤트 안에서 발음을 시작합니다.
+  if (!delay || isAppleMobile) {
     speakText(text, quizSpeechStatus);
     return;
   }
